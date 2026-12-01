@@ -334,13 +334,20 @@ function ordinanceDetailHint(item) {
 }
 
 
+function displayOrdinanceAmount(amount, unit) {
+  return amount === '' || amount == null ? '未入力' : esc(amount) + ' ' + unit;
+}
+
 function ordinanceQuantitySummary(x) {
   const places = x.ordinance?.quantityPlaces || [];
   if (!places.length) return '';
   return `<details class="card"><summary>危険物・指定可燃物の数量照合</summary>${places.map((place, index) =>
     `<h3>${esc(place.name || '場所 ' + (index + 1))}</h3><ul>${place.items.map(row => {
       const item = getOrdinanceItem(row.item);
-      return `<li>${item ? esc(item.name) : '品目未確認'} ／ ${item && row.amount !== '' ? esc(row.amount) + ' ' + item.unit : '数量未入力'}</li>`;
+      if (!item) return '<li>品目未確認</li>';
+      const amounts = `現況量 ${displayOrdinanceAmount(row.amount,item.unit)}`;
+      const notification = item.hazard ? ` ／ 届出書の数量 ${displayOrdinanceAmount(row.notifiedAmount,item.unit)} ／ 法令上の指定数量 ${displayOrdinanceAmount(item.threshold,item.unit)}` : '';
+      return `<li>${esc(item.name)} ／ ${amounts}${notification}</li>`;
     }).join('')}</ul>${ordinanceQuantityResult(place)}`).join('')}</details>`;
 }
 function ordinanceQuantityPanel(x) {
@@ -349,6 +356,7 @@ function ordinanceQuantityPanel(x) {
   const disabled = x.completedAt ? 'disabled' : '';
   return `<section class="card"><h3>危険物・指定可燃物の数量照合</h3>
     <p class="small">同一場所の容器・タンク・予備在庫を含めて確認。区画を別扱いできるか不明な場合は所轄に確認。</p>
+    <p class="small">届出書の数量は任意です。指定数量に対する倍率は現況量から計算します。</p>
     ${places.map((place, pi) => `<fieldset class="card"><legend>場所 ${pi + 1}</legend>
       <div class="field"><label for="ord-place-${pi}">保管・取扱場所</label><input id="ord-place-${pi}" ${disabled} placeholder="例：屋外倉庫" value="${esc(place.name)}" onchange="changeOrdinanceQuantity(this,${pi},'name')"></div>
       <label><input type="checkbox" ${place.residence ? 'checked' : ''} ${disabled} onchange="changeOrdinanceQuantity(this,${pi},'residence')"> 個人の住居（危険物の届出基準に反映）</label>
@@ -364,7 +372,9 @@ function ordinanceQuantityPanel(x) {
           </select></div>
           ${item ? `<div class="small">${ordinanceThreshold(item, place.residence)}</div>
           <div class="field"><label for="ord-amount-${key}">現況量（${item.unit}）</label><input id="ord-amount-${key}" type="number" min="0" step="any" inputmode="decimal"
-            ${disabled} value="${esc(row.amount)}" oninput="changeOrdinanceQuantity(this,${pi},'amount',${ri})"></div>` : ''}
+            ${disabled} value="${esc(row.amount??'')}" oninput="changeOrdinanceQuantity(this,${pi},'amount',${ri})"></div>
+          ${item.hazard ? `<div class="field"><label for="ord-notified-${key}">届出書の数量（${item.unit}・任意）</label><input id="ord-notified-${key}" type="number" min="0" step="any" inputmode="decimal"
+            ${disabled} value="${esc(row.notifiedAmount??'')}" oninput="changeOrdinanceQuantity(this,${pi},'notifiedAmount',${ri})"></div>` : ''}` : ''}
           ${disabled ? '' : `<button type="button" class="ghost" onclick="removeOrdinanceQuantity(${pi},${ri})">品目を削除</button>`}
         </div>`;
       }).join('')}
@@ -392,7 +402,7 @@ function ordinanceThreshold(item, residence) {
   const {threshold, unit, hazard, special} = item;
   const quantity = value => value.toLocaleString('ja-JP') + ' ' + unit;
   if (!hazard) return `指定可燃物の基準 ${quantity(threshold)}以上 ／ 届出基準 ${quantity(threshold * (special || 5))}以上`;
-  return `指定数量 ${quantity(threshold)} ／ 単一品目の少量危険物の範囲 ${quantity(threshold / 5)}以上〜${quantity(threshold)}未満`
+  return `法令上の指定数量 ${quantity(threshold)} ／ 単一品目の少量危険物の範囲 ${quantity(threshold / 5)}以上〜${quantity(threshold)}未満`
     + ` ／ 届出の下限 ${quantity(threshold * (residence ? 0.5 : 0.2))}`
     + (special ? ' ／ 動植物油類の管理は条例第38条の3・第40条の特則を確認' : '');
 }
@@ -467,9 +477,10 @@ function changeOrdinanceQuantity(input, pi, field, ri) {
     return;
   }
   if (field === 'name') place.name = input.value.trim();
-  else place.items[ri].amount = input.validity.valid ? input.value : '';
+  else if (field === 'amount' || field === 'notifiedAmount') place.items[ri][field] = input.validity.valid ? input.value : '';
+  else return;
   save();
-  document.getElementById('ord-result-' + pi).innerHTML = ordinanceQuantityResult(place);
+  if (field === 'amount') document.getElementById('ord-result-' + pi).innerHTML = ordinanceQuantityResult(place);
 }
 
 const WALKING_DISTANCE = '歩行距離';
