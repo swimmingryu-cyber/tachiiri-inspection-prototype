@@ -713,7 +713,14 @@ function evacuationEvidence(item, index, readOnly) {
     ${index===0?`<div class="field"><label for="evac-width-${index}">最も狭い箇所の実測幅（cm・任意）</label>
     <input id="evac-width-${index}" type="number" min="0" step="any" inputmode="decimal"
       value="${esc(item.width || '')}" ${readOnly?'disabled':''}
-      onchange="if(this.reportValidity())setItemText(EVACUATION,${index},'width',this.value)"></div>`:''}`;
+      onchange="if(this.reportValidity())setItemText(EVACUATION,${index},'width',this.value)"></div>
+    <div class="field"><label for="evac-required-width-${index}">適用する基準幅（cm・任意）</label>
+    <input id="evac-required-width-${index}" type="number" min="0" step="any" inputmode="decimal"
+      value="${esc(item.requiredWidth??'')}" ${readOnly?'disabled':''}
+      oninput="this.setCustomValidity(this.valueAsNumber===0?'基準幅は0より大きい値を入力してください。':'')"
+      onchange="if(this.reportValidity())setItemText(EVACUATION,${index},'requiredWidth',this.value)"
+      aria-describedby="evac-required-width-hint-${index}">
+    <p class="small" id="evac-required-width-hint-${index}">適用基準が分からない場合は、判定を「要確認」にしてください。</p></div>`:''}`;
 }
 function inspectionPages(x) {
   return x.equipments.flatMap(type => {
@@ -781,7 +788,7 @@ ${x.ledgerDifference?`<p class="small">台帳と現況の違い：${esc(x.ledger
 ${t===ORDINANCE_PREVIEW&&a.faceUse?`<div class="small">面の用途：${esc(a.faceUse)}</div>`:''}
 ${t===ORDINANCE_PREVIEW&&a.obstacle?`<div class="small">支障物：${esc(a.obstacle)}</div>`:''}
 ${t===ORDINANCE_PREVIEW&&a.distanceCm?`<div class="small">実測距離：${esc(a.distanceCm)} cm</div>`:''}
-${t===ORDINANCE_PREVIEW&&a.distance?`<div class="small">実測距離：${esc(a.distance)} m</div>`:''}${t===EVACUATION&&a.width?`<div class="small">実測幅：${esc(a.width)} cm</div>`:''}
+${t===ORDINANCE_PREVIEW&&a.distance?`<div class="small">実測距離：${esc(a.distance)} m</div>`:''}${t===EVACUATION&&(a.width||a.requiredWidth)?`<div class="small">実測幅：${a.width?esc(a.width)+' cm':'未入力'} ／ 適用する基準幅：${a.requiredWidth?esc(a.requiredWidth)+' cm':'未入力'}</div>`:''}
 ${t==='消火器'&&a.label===WALKING_DISTANCE&&walkingDistanceReading(a)?`<div class="small">測定の記録：${esc(walkingDistanceReading(a))}</div>`:''}${a.reason?`<div class="small">${a.value==='要確認'?'確認理由':'不備理由'}: ${esc(a.reason)}</div>`:''}${a.note?`<div class="small">メモ: ${esc(a.note)}</div>`:''} ${(a.photos||[]).map(src=>`<button type="button" class="ghost" onclick="showInspectionPhoto(this)" aria-label="${esc(a.label)}の写真を拡大"><img class="item-photo-img" src="${src}" alt="${esc(a.label)}の写真"></button>`).join('')}`).join('')}${t==='条例・管理事項'&&x.ordinance?.notes?`<p class="small">台帳情報: ${esc(x.ordinance.notes)}</p>`:''}${t==='条例・管理事項'&&x.ordinance?.categories?.length?`<p class="small">対象分野: ${x.ordinance.categories.map(esc).join('、')}</p>`:''}${x.memo?`<p class="small">設備メモ: ${esc(x.memo)}</p>`:''}</div>`).join('')||'<p class="sub">確認項目が登録されていません</p>'}<details class="card"><summary>変更履歴（${x.history.length}件）</summary><div style="margin-top:10px">${x.history.slice().reverse().map(h=>`<div class="small">${new Date(h.at).toLocaleString('ja-JP')} — ${esc(h.message)}</div>`).join('<div class="mutedline"></div>')||'記録なし'}</div></details>`}function render(){clean();let app=document.getElementById('app'),nav=document.getElementById('nav');nav.classList.add('hidden');nav.innerHTML=''; document.getElementById('screenTitle').textContent = ({home:'立入検査サポート',info:'対象物情報',equip:'検査項目',summary:'検査まとめ',editEquip:'検査結果の修正'})[page] || ''; document.getElementById('screenContext').hidden = true;
 if(page==='home'){app.innerHTML=`<div class="row"><h1 class="title">検査一覧</h1><button onclick="beginNew()">＋ 新しい検査</button></div><div class="card"><h3>担当者リスト</h3><div class="row"><input id="personNew" placeholder="担当者名を追加" style="flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:11px"><button onclick="addPerson()">追加</button></div><p class="small">${data.people.map(p=>`${esc(p)} <span class="click" onclick="removePerson('${esc(p)}')">削除</span>`).join('　')||'未登録'}</p></div>${data.inspections.map(x=>`<div class="card"><div class="row"><div><h3>${esc(x.name||'名称未設定')}</h3><div class="small">${esc(x.kind)} ・ ${esc((x.date||'').replace('T',' '))}</div><div class="small">${esc(x.person||'担当者未設定')}</div></div><span class="badge ${x.completedAt?'good':'warn'}">${x.completedAt?'完了':'進行中'}</span></div><div class="actions"><button class="secondary" onclick="openInspection('${x.id}')">${x.completedAt?'閲覧':'続きから'}</button><button class="ghost" onclick="deleteInspection('${x.id}')">削除</button></div></div>`).join('')||'<div class="empty">検査記録はまだありません。<br>「新しい検査」から始められます。</div>'}`;return}
 let x=current();if(!x){page='home';return render()}
