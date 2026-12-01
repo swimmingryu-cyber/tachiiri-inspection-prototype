@@ -751,7 +751,8 @@ function reviewEntries(x) {
     const t = screen.type;
     const items = screen.indexes.map(index => {
       const item = x.results[t][index];
-      const label = [screen.context, screen.title, inspectionItemName(screen,item)].filter(Boolean).join(' ／ ');
+      const location = t===EVACUATION && ['不備あり','要確認'].includes(item.value) ? item.location?.trim() : '';
+      const label = [screen.context, screen.title, inspectionItemName(screen,item), location].filter(Boolean).join(' ／ ');
       return {value:item.value, label, target:`item-${index}`, equipmentIndex};
     });
     if (hasPeriodCheck(x, t)) {
